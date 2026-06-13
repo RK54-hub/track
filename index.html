@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RK Live Tracking System</title>
+    
+    <!-- Leaflet CSS (use local copy or cdn with crossorigin) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous" />
+    
+    <!-- Your local CSS files -->
+    <link rel="stylesheet" href="/style.css" />
+    
+    <style>
+				/* Centered back arrow button on sidebar right edge */
+				#sidebar-back-arrow {
+					position: absolute !important;
+					top: 50% !important;
+					right: -17px !important;
+					transform: translateY(-50%) !important;
+					z-index: 4001 !important;
+					width: 32px !important;
+					height: 32px !important;
+					aspect-ratio: 1 / 1 !important;
+					border-radius: 50% !important;
+					background: #e91e63 !important;
+					color: #fff !important;
+					border: none !important;
+					box-shadow: 0 2px 8px rgba(233,30,99,0.15) !important;
+					display: flex !important;
+					align-items: center !important;
+					justify-content: center !important;
+					font-size: 1.1rem !important;
+					cursor: pointer !important;
+					transition: background 0.2s !important;
+					padding: 0 !important;
+					min-width: 0 !important;
+					min-height: 0 !important;
+					box-sizing: border-box !important;
+				}
+				#sidebar-back-arrow:hover {
+					background: #ad1457;
+				}
+        /* Inline critical styles to avoid HTTPS/cert issues */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+        #map { width: 100%; height: 100%; }
+        button { padding: 8px 12px; margin: 4px; border: none; border-radius: 4px; cursor: pointer; background: #007acc; color: white; }
+        button:hover { background: #005a9e; }
+    </style>
+</head>
+<body>
+	<!-- ABOUT BUTTON (top right on landing page) -->
+	<button id="about-btn" style="position:fixed;top:18px;right:18px;z-index:7000;padding:8px 16px;background:#607d8b;color:#fff;border:none;border-radius:6px;cursor:pointer;">About</button>
+
+	<!-- ABOUT DIALOG -->
+	<div id="about-dialog" style="display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.3);z-index:7001;align-items:center;justify-content:center;">
+		<div style="background:#fff;padding:32px 36px 56px 36px;border-radius:16px;box-shadow:0 2px 24px rgba(0,0,0,0.22);min-width:320px;max-width:90vw;position:relative;">
+			<h2 style="margin-top:0;">About This System</h2>
+			<p style="font-size:1.1rem;line-height:1.6;color:#333;max-width:480px;">
+				<strong>RK Live Tracking System</strong> is a real-time public bus and user tracking platform. It provides accurate location updates, route information, and management features for both commuters and bus operators. The system is designed for ease of use, mobile-friendliness, and secure local data storage.<br><br>
+				<strong>Key Features:</strong>
+				<ul style="margin-left:18px;">
+					<li>Live map view of all registered buses and users</li>
+					<li>Route planning and nearest stop suggestions</li>
+					<li>Bus and user management with easy entry</li>
+					<li>Geofencing and access request support</li>
+					<li>Mobile-friendly and easy to use</li>
+					<li>All data stored securely on your local server</li>
+				</ul>
+				<span style="color:#136aec;font-weight:500;">Get started to explore live locations, plan your journey, or manage your fleet!</span>
+			</p>
+			<button id="about-close-btn" style="position:absolute;bottom:18px;right:18px;padding:8px 18px;background:#e91e63;color:#fff;border:none;border-radius:6px;cursor:pointer;">Close</button>
+		</div>
+	</div>
+<!-- Device Add Dialog -->
+<div id="device-dialog" style="display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.3);z-index:2000;align-items:center;justify-content:center;">
+	<div style="background:#fff;padding:24px 32px;border-radius:12px;box-shadow:0 2px 16px rgba(0,0,0,0.2);min-width:320px;max-width:90vw;">
+		<h3 style="margin-top:0;">Add Device</h3>
+		<label for="device-name">Name:</label>
+		<input type="text" id="device-name" style="width:100%;margin-bottom:12px;padding:6px 10px;font-size:1rem;border-radius:4px;border:1px solid #ccc;">
+		<div style="margin-bottom:12px;">
+			<label>Share Location:</label>
+			<label style="margin-left:12px;"><input type="radio" name="share-location" value="on" checked> On</label>
+			<label style="margin-left:12px;"><input type="radio" name="share-location" value="off"> Off</label>
+			<br>
+			<label>Mobile Number:
+				<input type="text" id="device-mobile" style="margin-bottom:10px;width:90%;padding:6px 10px;border-radius:4px;border:1px solid #ccc;" maxlength="15" pattern="[0-9]+">
+			</label>
+			<br>
+		</div>
+		<button id="device-submit-btn" style="padding:6px 18px;font-size:1rem;border-radius:4px;border:none;background:#136aec;color:#fff;cursor:pointer;">Submit</button>
+		<button id="device-cancel-btn" style="padding:6px 18px;font-size:1rem;border-radius:4px;border:none;background:#ccc;color:#333;cursor:pointer;margin-left:8px;">Cancel</button>
+	</div>
+</div>
+
+<!-- Share Location Dialog -->
+<div id="share-location-dialog" style="display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.3);z-index:2001;align-items:center;justify-content:center;">
+  <div style="background:#fff;padding:24px 32px;border-radius:12px;box-shadow:0 2px 16px rgba(0,0,0,0.2);min-width:300px;max-width:90vw;">
+    <h3 style="margin-top:0;">Connect Your Device</h3>
+    <p>To track your current location on the map, please allow location access and click 'Connect'.</p>
+	<label>Name: <input type="text" id="share-location-name" style="margin-bottom:10px;width:90%;padding:6px 10px;border-radius:4px;border:1px solid #ccc;"></label><br>
+    <button id="connect-device-btn" style="margin-top:16px;padding:6px 14px;font-size:1rem;border-radius:4px;border:none;background:#136aec;color:#fff;cursor:pointer;">Connect</button>
+    <button id="close-share-dialog-btn" style="margin-top:16px;margin-left:8px;padding:6px 14px;font-size:1rem;border-radius:4px;border:none;background:#ccc;color:#333;cursor:pointer;">Cancel</button>
+  </div>
+</div>
+
+<!-- DASHBOARD OVERLAY -->
+<div id="dashboard-overlay">
+	<img src="bus.jpeg" alt="Bus" class="dashboard-bus-img" style="border: #005a9e solid;">
+	
+	<h1 class="dashboard-title">Public Bus Live Tracking System</h1>
+	<p class="dashboard-desc">
+		Welcome! <br><br>
+		<span style="font-size:1.1rem;">Experience seamless public transport tracking and management.<br>
+		<br>
+		<strong>What can you do here?</strong><br>
+		<ul class="dashboard-features">
+			<li>Track buses and users live on the map</li>
+			<li>Plan your route and find the nearest stops</li>
+			<li>Manage bus and user entries easily</li>
+		</ul>
+		<br>
+		<span class="dashboard-highlight">Click <b>Get Started</b> to begin your journey!</span>
+	</p>
+	<div class="dashboard-btn-row">
+		<button id="login-btn">Get Started &nbsp;&#x2794;</button>
+	</div>
+		</div>
+
+		<!-- Chatbot Floating Button and Window -->
+		<button id="chatbot-btn" style="position:fixed;bottom:24px;right:24px;z-index:9000;background:#136aec;color:#fff;border:none;border-radius:50%;width:56px;height:56px;box-shadow:0 2px 8px rgba(0,0,0,0.18);font-size:2rem;cursor:pointer;">💬</button>
+		<div id="chatbot-window" style="display:none;position:fixed;bottom:90px;right:24px;width:320px;max-width:90vw;height:400px;z-index:9001;background:#fff;border-radius:16px;box-shadow:0 4px 24px rgba(0,0,0,0.22);overflow:hidden;flex-direction:column;">
+		  <div style="background:#136aec;color:#fff;padding:12px 16px;font-weight:600;">Ask RK's Assistant <button id="chatbot-close" style="float:right;background:none;border:none;color:#fff;font-size:1.2rem;cursor:pointer;">×</button></div>
+		  <div id="chatbot-messages" style="flex:1 1 auto;padding:12px 10px 8px 10px;height:300px;overflow-y:auto;font-size:1rem;background:#f7f9fa;"></div>
+		  <form id="chatbot-form" style="display:flex;padding:8px 8px 8px 8px;background:#f7f9fa;border-top:1px solid #eee;">
+		    <input id="chatbot-input" type="text" placeholder="Ask a question..." autocomplete="off" style="flex:1 1 auto;padding:8px 10px;border-radius:8px;border:1px solid #ccc;font-size:1rem;" />
+		    <button type="submit" style="margin-left:8px;padding:8px 14px;background:#136aec;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:1rem;">Send</button>
+		  </form>
+		</div>
+</div>
+
+<!-- Main app -->
+<div id="main-app-content" style="display:none;">
+	<div id="info">Waiting for location...</div>
+
+	<button id="open-search-bar-btn" style="position:absolute;top:18px;left:18px;z-index:1202;padding:8px 14px;font-size:1rem;border-radius:6px;border:none;background:#136aec;color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.15);">☰ Menu</button>
+	<div id="search-bar-overlay" style="display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:2002;background:rgba(0,0,0,0.01);"></div>
+
+	<!-- Sidebar -->
+	<div id="search-bar" style="position:fixed;top:0;left:0;height:100vh;width:320px;max-width:90vw;z-index:2003;background:#fff;box-shadow:2px 0 12px rgba(0,0,0,0.18);padding:24px 18px 18px 18px;transform:translateX(-100%);transition:transform 0.3s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;gap:14px;">
+		<input type="text" id="from-input" placeholder="From Bus Stop..." autocomplete="off" style="padding:6px 10px;font-size:1rem;border-radius:4px;border:1px solid #ccc;min-width:180px;">
+		<div id="from-dropdown" style="position:relative;"></div>
+		<input type="text" id="to-input" placeholder="To Bus Stop..." autocomplete="off" style="padding:6px 10px;font-size:1rem;border-radius:4px;border:1px solid #ccc;min-width:180px;">
+		<div id="to-dropdown" style="position:relative;"></div>
+		<script>
+		// --- Permanent Bus Stop Autocomplete for From/To Inputs (fixed absolute dropdown) ---
+		document.addEventListener('DOMContentLoaded', function() {
+			function setupStopAutocomplete(inputId, dropdownId) {
+				const input = document.getElementById(inputId);
+				let dropdown = document.getElementById(dropdownId);
+				if (!input) return;
+				// Create dropdown if not present
+				if (!dropdown) {
+					dropdown = document.createElement('div');
+					dropdown.id = dropdownId;
+					Object.assign(dropdown.style, {
+						position: 'absolute',
+						zIndex: 99999,
+						background: '#fff',
+						border: '1px solid #ccc',
+						borderRadius: '4px',
+						boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+						minWidth: '180px',
+						maxHeight: '180px',
+						overflowY: 'auto',
+						display: 'none',
+						fontSize: '1rem',
+					});
+					document.body.appendChild(dropdown);
+				}
+				function positionDropdown() {
+					const rect = input.getBoundingClientRect();
+					dropdown.style.left = rect.left + window.scrollX + 'px';
+					dropdown.style.top = rect.bottom + window.scrollY + 'px';
+					dropdown.style.width = rect.width + 'px';
+				}
+				function showDropdown(query) {
+					if (!window.PERMANENT_STOPS) return dropdown.style.display = 'none';
+					const matches = window.PERMANENT_STOPS.filter(stop => stop.name.toLowerCase().includes(query.toLowerCase()));
+					if (!matches.length) { dropdown.style.display = 'none'; return; }
+					dropdown.innerHTML = '';
+					matches.forEach(stop => {
+						const item = document.createElement('div');
+						item.textContent = stop.name;
+						item.style.padding = '6px 10px';
+						item.style.cursor = 'pointer';
+						item.addEventListener('mousedown', function(e) {
+							e.preventDefault();
+							input.value = stop.name;
+							dropdown.style.display = 'none';
+						});
+						dropdown.appendChild(item);
+					});
+					positionDropdown();
+					dropdown.style.display = 'block';
+				}
+				// Hide dropdown on outside click
+				document.addEventListener('mousedown', function(e) {
+					if (e.target !== input && e.target !== dropdown && !dropdown.contains(e.target)) {
+						dropdown.style.display = 'none';
+					}
+				});
+				input.addEventListener('input', function() {
+					const q = input.value.trim();
+					if (q.length === 0) { dropdown.style.display = 'none'; return; }
+					showDropdown(q);
+				});
+				input.addEventListener('focus', function() {
+					if (input.value.trim().length > 0) showDropdown(input.value.trim());
+				});
+				input.addEventListener('blur', function() { setTimeout(() => { dropdown.style.display = 'none'; }, 120); });
+			}
+			setupStopAutocomplete('from-input', 'from-dropdown');
+			setupStopAutocomplete('to-input', 'to-dropdown');
+		});
+		</script>
+		<button id="route-btn" style="padding:6px 14px;font-size:1rem;border-radius:4px;border:none;background:#136aec;color:#fff;cursor:pointer;">Show Route</button>
+		<input type="text" id="location-input" placeholder="Search Bus Stops..." style="padding:6px 10px;font-size:1rem;border-radius:4px;border:1px solid #ccc;min-width:180px;">
+		<button id="search-btn" style="padding:6px 14px;font-size:1rem;border-radius:4px;border:none;background:#007bff;color:#fff;cursor:pointer;">Search</button>
+		<button id="bus-details-btn" style="padding:6px 14px;font-size:1rem;border-radius:4px;border:none;background:#009688;color:#fff;cursor:pointer;">Bus Details</button>
+		<!-- Bus Stop Button (toggle) -->
+		<button id="bus-stop-btn" style="padding:6px 14px;font-size:1rem;border-radius:4px;border:none;background:#3f51b5;color:#fff;cursor:pointer;">Show All Bus Stops</button>
+		<button id="satellite-view-btn" style="padding:6px 14px;font-size:1rem;border-radius:4px;border:none;background:#607d8b;color:#fff;cursor:pointer;">Satellite View</button>
+		<button id="tilt-map-btn" style="padding:6px 14px;font-size:1rem;border-radius:4px;border:none;background:#ff9800;color:#fff;cursor:pointer;">Tilt</button>
+			<!-- Nearest stop button -->
+			<button id="nearest-stop-btn" style="padding:6px 14px;font-size:1rem;border-radius:4px;border:none;background:#2196f3;color:#fff;cursor:pointer;">Nearest Stop</button>
+		<button id="bus-entry-btn" style="padding:8px 18px;font-size:1rem;border-radius:6px;border:none;background:#4caf50;color:#fff;cursor:pointer;font-weight:600;box-shadow:0 2px 8px rgba(76,175,80,0.15);margin-bottom:8px;">Bus Entry</button>
+		<button id="normal-user-btn" style="padding:8px 18px;font-size:1rem;border-radius:6px;border:none;background:#f44336;color:#fff;cursor:pointer;font-weight:600;box-shadow:0 2px 8px rgba(244,67,54,0.15);margin-bottom:8px;">Normal User</button>
+		<!-- Normal User Dialog -->
+		<div id="normal-user-dialog" style="display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.3);z-index:4001;align-items:center;justify-content:center;">
+			<div style="background:#fff;padding:24px 32px;border-radius:12px;box-shadow:0 2px 16px rgba(0,0,0,0.2);min-width:320px;max-width:90vw;display:flex;flex-direction:column;gap:14px;position:relative;">
+				<h3 style="margin:0 0 10px 0;">Normal Users</h3>
+				<div id="normal-user-list" style="max-height:220px;overflow-y:auto;"></div>
+				<button id="normal-user-dialog-close-bottom" style="margin-top:10px;background:#e91e63;color:#fff;padding:8px 18px;border-radius:6px;border:none;align-self:flex-end;">Close</button>
+                <!-- Scroll Down Button (right above Clear Database) -->
+                <!-- <button id="db-scroll-down" title="Scroll Down" style="width:28px;height:28px;border-radius:50%;background:#607d8b;color:#fff;border:none;box-shadow:0 2px 6px rgba(0,0,0,0.10);display:flex;align-items:center;justify-content:center;font-size:1.2rem;cursor:pointer;opacity:0.85;align-self:flex-end;margin-top:6px;">
+                    &#8595;
+                </button> -->
+				<button id="normal-user-clear-db-btn" style="margin-top:8px;background:#d9534f;color:#fff;padding:8px 18px;border-radius:6px;border:none;align-self:flex-end;">Clear Database</button>
+			</div>
+		</div>
+		<!-- Centered back arrow button at right edge of sidebar -->
+		<button id="sidebar-back-arrow" title="Back">
+		&raquo;
+		</button>
+	</div>
+
+
+	<!-- Floating Route Info Panel (bottom left, shown by script.js) -->
+	<div id="route-info-floating" style="display:none;position:fixed;left:18px;bottom:18px;z-index:9999;background:rgba(255,255,255,0.97);border:1px solid #ddd;border-radius:8px;padding:12px 18px;box-shadow:0 2px 12px rgba(0,0,0,0.10);font-family:sans-serif;font-size:15px;color:#222;min-width:180px;">
+		<button id="route-info-close" title="Close" style="position:absolute;top:8px;right:8px;background:#e53935;color:#fff;border:none;border-radius:50%;width:24px;height:24px;font-size:16px;display:flex;align-items:center;justify-content:center;z-index:10;cursor:pointer;">&times;</button>
+		<b>Route Info</b><br>
+		<span id="route-info-distance"></span><br>
+		<span id="route-info-duration"></span> <br>
+		<button id="route-action-btn" style="margin:6px 0 6px 0;padding:6px 14px;border-radius:6px;border:none;background:#136aec;color:#fff;cursor:pointer;">Bus Route</button><br>
+	</div>
+
+		<!-- Route Bus Stops Dialog (modal) - Bus Route button removed -->
+		<div id="route-bus-dialog" style="display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.3);z-index:9000;align-items:center;justify-content:center;">
+			<div style="background:#fff;padding:32px 36px 32px 36px;border-radius:16px;box-shadow:0 2px 24px rgba(0,0,0,0.22);min-width:320px;max-width:90vw;position:relative;display:flex;flex-direction:column;align-items:center;">
+				<h2 style="margin-top:0;">Route Bus Stops</h2>
+				<div id="route-bus-dialog-content" style="margin:18px 0 18px 0;min-width:220px;max-width:90vw;text-align:center;overflow-x:auto;"></div>
+				<button id="route-bus-dialog-close" style="margin-top:10px;background:#e91e63;color:#fff;padding:8px 18px;border-radius:6px;border:none;align-self:center;">Close</button>
+			</div>
+		</div>
+
+	<!-- Map and compact View DB panel -->
+	<div id="map" style="position:absolute;top:0;left:0;width:100vw;height:100vh;z-index:100;">
+		<div id="view-db-panel" style="display:none;position:absolute;top:12px;right:12px;z-index:2200;width:320px;max-height:60vh;overflow:auto;background:rgba(255,255,255,0.96);border:1px solid rgba(0,0,0,0.12);border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,0.15);padding:8px;font-size:13px;">
+			<!-- Close button (top right) -->
+			<button id="view-db-panel-close" title="Close" style="position:absolute;top:10px;right:10px;background:#e53935;color:#fff;border:none;border-radius:50%;width:28px;height:28px;font-size:18px;display:flex;align-items:center;justify-content:center;z-index:10;cursor:pointer;">&times;</button>
+			<!-- Scroll Up Button (top, above list) -->
+			 <strong style="font-size: 20px;">Buses</strong>
+			<div style="display:flex;flex-direction:row;justify-content:flex-end;gap:10px;margin:10px 0 0 0;">
+				<button id="db-scroll-up" title="Scroll Up" style="width:28px;height:28px;border-radius:50%;background:#607d8b;color:#fff;border:none;box-shadow:0 2px 6px rgba(0,0,0,0.10);display:flex;align-items:center;justify-content:center;font-size:1.2rem;cursor:pointer;opacity:0.85;">
+					&#8593;
+				</button>
+			</div>
+			<div id="view-db-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+			<!-- Scroll Down Button (above Clear Database, right aligned) -->
+			<div style="display:flex;flex-direction:row;justify-content:flex-end;margin:10px 0 0 0;">
+				<button id="db-scroll-down" title="Scroll Down" style="width:28px;height:28px;border-radius:50%;background:#607d8b;color:#fff;border:none;box-shadow:0 2px 6px rgba(0,0,0,0.10);display:flex;align-items:center;justify-content:center;font-size:1.2rem;cursor:pointer;opacity:0.85;">
+					&#8595;
+				</button>
+			</div>
+		</div>
+	</div>
+
+	<div id="entry-loading-status" style="position:absolute;bottom:70px;left:50%;transform:translateX(-50%);z-index:1201;background:#fff3e0;color:#ff9800;padding:8px 18px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,0.10);font-size:1rem;min-width:220px;text-align:center;display:none;">Loading...</div>
+	<button id="fix-location-btn" style="position:absolute;bottom:30px;left:50%;transform:translateX(-50%);z-index:1200;padding:8px 18px;font-size:1rem;border-radius:6px;border:none;background:#28a745;color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.15);">Fix My Location</button>
+	<div id="share-status-bar" style="position:absolute;bottom:120px;left:50%;transform:translateX(-50%);z-index:1201;background:#fff3e0;color:#ff5722;padding:8px 18px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,0.10);font-size:1rem;min-width:220px;text-align:center;display:none;">Status: Not sharing</div>
+</div>
+
+<!-- Bus Entry Dialog (auto-fill button included via script enhancement) -->
+<div id="bus-entry-dialog" style="display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.3);z-index:4000;align-items:center;justify-content:center;">
+  <div style="background:#fff;padding:24px 32px;border-radius:12px;box-shadow:0 2px 16px rgba(0,0,0,0.2);min-width:320px;max-width:90vw;display:flex;flex-direction:column;gap:14px;">
+    <h3 style="margin-top:0;">Bus Entry</h3>
+    <label>Name:
+      <input type="text" id="bus-entry-name" style="width:100%;margin-bottom:12px;padding:6px 10px;font-size:1rem;border-radius:4px;border:1px solid #ccc;">
+    </label>
+    <label>Mobile Number:
+      <input type="text" id="bus-entry-mobile" style="width:100%;margin-bottom:12px;padding:6px 10px;font-size:1rem;border-radius:4px;border:1px solid #ccc;" maxlength="15" pattern="[0-9]+">
+    </label>
+    <label>Route:
+      <input type="text" id="bus-entry-route" style="width:100%;margin-bottom:12px;padding:6px 10px;font-size:1rem;border-radius:4px;border:1px solid #ccc;">
+    </label>
+    <div id="bus-entry-loc-status" style="font-size:0.9rem;color:#666;display:none;">Fetching location...</div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      <button id="bus-entry-cancel-btn" style="background:#e91e63;color:#fff;padding:8px 18px;border-radius:6px;border:none;">Cancel</button>
+      <button id="bus-entry-submit-btn" style="background:#136aec;color:#fff;padding:8px 18px;border-radius:6px;border:none;">Save</button>
+      <button id="bus-entry-track-btn" style="background:#ff9800;color:#fff;padding:8px 18px;border-radius:6px;border:none;">Track This Mobile</button>
+    </div>
+    <div id="bus-entry-status" style="color:#ff9800;margin-top:8px;display:none;"></div>
+  </div>
+</div>
+
+<!-- View DB overlay (fallback) -->
+<button id="view-db-btn" style="position:fixed;top:18px;right:18px;z-index:6001;padding:8px 12px;background:#333;color:#fff;border:none;border-radius:6px;cursor:pointer;display:none;">Buses</button>
+<div id="view-db-overlay" style="display:none;position:fixed;   top:0;left:0;width:100vw;height:100px;background:#ac979780;z-index:6002;align-items:center;justify-content:center;">
+  <div style="max-width:90vw;max-height:10px;overflow:scroll;background:#fff;padding:16px;border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,0.3);">
+    <button id="view-db-close" style="float:right;background:#e53935;color:#fff;border:none;padding:6px 10px;border-radius:6px;cursor:pointer;">Close</button>
+	<h3 style="margin-top:0;">Buses</h3>
+    <pre id="view-db-content" style="white-space:pre-wrap;word-break:break-word;margin-top:36px;"></pre>
+  </div>
+</div>
+
+<!-- Scripts: include once -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous"></script>
+<script src="/script.js"></script>
+
+<script>
+// DB Dialog Scroll Buttons (robust for multiple buttons, View DB dialog fix)
+document.addEventListener('DOMContentLoaded', function() {
+	// Attach to all scroll up buttons
+	document.querySelectorAll('#db-scroll-up').forEach(function(btn) {
+		btn.addEventListener('click', function(e) {
+			e.stopPropagation();
+			// Try to find the correct list for View DB dialog
+			let dbList = null;
+			// If inside view-db-panel, use #view-db-list
+			const panel = btn.closest('#view-db-panel');
+			if (panel) dbList = panel.querySelector('#view-db-list');
+			// Fallback: global
+			if (!dbList) dbList = document.getElementById('view-db-list');
+			if (dbList) dbList.scrollBy({ top: -100, behavior: 'smooth' });
+		});
+	});
+	// Attach to all scroll down buttons
+	document.querySelectorAll('#db-scroll-down').forEach(function(btn) {
+		btn.addEventListener('click', function(e) {
+			e.stopPropagation();
+			let dbList = null;
+			const panel = btn.closest('#view-db-panel');
+			if (panel) dbList = panel.querySelector('#view-db-list');
+			if (!dbList) dbList = document.getElementById('view-db-list');
+			if (dbList) dbList.scrollBy({ top: 100, behavior: 'smooth' });
+		});
+	});
+});
+// Minimal initializer
+document.addEventListener('DOMContentLoaded', function() {
+	const dashboard = document.getElementById('dashboard-overlay');
+	const mainApp = document.getElementById('main-app-content');
+	const loginBtn = document.getElementById('login-btn');
+	const viewDbBtn = document.getElementById('view-db-btn');
+	const aboutBtn = document.getElementById('about-btn');
+	const aboutDialog = document.getElementById('about-dialog');
+	const aboutCloseBtn = document.getElementById('about-close-btn');
+	const sidebarBackArrow = document.getElementById('sidebar-back-arrow');
+	const viewDbPanel = document.getElementById('view-db-panel');
+	const viewDbPanelClose = document.getElementById('view-db-panel-close');
+
+	if (sidebarBackArrow) {
+		sidebarBackArrow.addEventListener('click', function() {
+			const searchBar = document.getElementById('search-bar');
+			const searchOverlay = document.getElementById('search-bar-overlay');
+			if (searchBar) searchBar.style.transform = 'translateX(-100%)';
+			if (searchOverlay) searchOverlay.style.display = 'none';
+		});
+	}
+
+	if (aboutBtn && aboutDialog && aboutCloseBtn) {
+		aboutBtn.addEventListener('click', function() {
+			aboutDialog.style.display = 'flex';
+		});
+		aboutCloseBtn.addEventListener('click', function() {
+			aboutDialog.style.display = 'none';
+		});
+		// Optional: close dialog when clicking outside the box
+		aboutDialog.addEventListener('click', function(e) {
+			if (e.target === aboutDialog) aboutDialog.style.display = 'none';
+		});
+	}
+
+	// Add close handler for View DB dialog
+	if (viewDbPanel && viewDbPanelClose) {
+		viewDbPanelClose.addEventListener('click', function() {
+			viewDbPanel.style.display = 'none';
+		});
+	}
+
+	if (dashboard && mainApp && loginBtn && viewDbBtn && aboutBtn) {
+		loginBtn.addEventListener('click', function() {
+			dashboard.style.display = 'none';
+			mainApp.style.display = '';
+			viewDbBtn.style.display = '';
+			aboutBtn.style.display = 'none';
+			if (typeof initializeMap === 'function') {
+				setTimeout(initializeMap, 100);
+			}
+		});
+	}
+});
+</script>
+
+<!-- Bus Images Container (hidden by default, shown when toggled) -->
+<div id="bus-images-container" style="display:none;position:absolute;top:80px;left:50%;transform:translateX(-50%);z-index:3000;background:#fff;padding:16px 24px;border-radius:12px;box-shadow:0 2px 16px rgba(0,0,0,0.18);">
+	<!-- Only show bus.jpeg as the bus stop image -->
+	<img src="bus.jpeg" alt="Bus Stop" style="width:80px;height:80px;margin:8px;border-radius:20px;">
+</div>
+
+</body>
+</html>
